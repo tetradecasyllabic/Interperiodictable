@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Periodic Table</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the atomic model canvas */
+        #atomCanvas {
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.05); /* Dark mode canvas background */
+            animation: spin 30s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Hide scrollbar for aesthetics */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+
+        /* Superscript styling for compound formula */
+        .formula-sub { vertical-align: sub; font-size: 0.7em; }
+        .placeholder-text { color: #9CA3AF; /* gray-400 */ }
+    </style>
+    <script>
+        // Custom Tailwind config to enable grid-cols-18 for the periodic table layout
+        tailwind.config = {
+            theme: {
+                extend: {
+                    gridTemplateColumns: {
+                        '18': 'repeat(18, minmax(0, 1fr))',
+                    },
+                    colors: {
+                        // Color definitions remain the same, but the overall theme is dark.
+                        'alkaliMetal': '#FF5733',
+                        'alkalineEarthMetal': '#FFC300',
+                        'transitionMetal': '#DAF7A6',
+                        'postTransitionMetal': '#34D399',
+                        'metalloid': '#38Bdf8',
+                        'nonmetal': '#60A5FA',
+                        'halogen': '#7C3AED',
+                        'nobleGas': '#9333ea',
+                        'lanthanide': '#F472B6',
+                        'actinide': '#FB7185',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-4xl font-extrabold text-center text-indigo-400 mb-6 tracking-tight">Interactive Element Explorer</h1>
+        
+        <!-- Main Application Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Periodic Table Section (2/3 width on large screens) -->
+            <div class="lg:col-span-2 bg-gray-800 p-4 sm:p-6 rounded-xl shadow-2xl shadow-indigo-900/50">
+                <h2 class="text-2xl font-bold mb-4 text-gray-200">The Periodic Table of Elements</h2>
+                
+                <!-- Periodic Table Grid (18 columns) -->
+                <div id="periodicTable" class="grid grid-cols-18 gap-1 auto-rows-min select-none">
+                    <!-- Elements will be rendered here by JavaScript -->
+                </div>
+
+                <!-- Lanthanides & Actinides placeholder spacing -->
+                <div class="h-8"></div>
+
+                <!-- Legend -->
+                <div class="flex flex-wrap gap-3 text-xs mt-4 text-gray-300">
+                    <span class="font-semibold text-gray-400">Legend:</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-alkaliMetal"></span>Alkali Metals</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-alkalineEarthMetal"></span>Alkaline Earth Metals</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-transitionMetal"></span>Transition Metals</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-postTransitionMetal"></span>Post-Transition Metals</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-metalloid"></span>Metalloids</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-nonmetal"></span>Nonmetals</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-halogen"></span>Halogens</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-nobleGas"></span>Noble Gases</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-lanthanide"></span>Lanthanides</span>
+                    <span class="flex items-center"><span class="w-3 h-3 rounded-sm mr-1 bg-actinide"></span>Actinides</span>
+                </div>
+            </div>
+
+            <!-- Detail and Mixer Section (1/3 width on large screens) -->
+            <div class="space-y-6">
+                <!-- Element Detail View -->
+                <div class="bg-gray-800 p-4 sm:p-6 rounded-xl shadow-2xl shadow-indigo-900/50">
+                    <h2 class="text-2xl font-bold mb-4 text-gray-200">Element Details</h2>
+                    <div id="detailView" class="text-center">
+                        <p class="text-gray-400 italic mt-4">Click on an element in the table to see its details and atomic structure.</p>
+                        
+                        <!-- Atomic Model Canvas -->
+                        <div class="w-full h-48 flex justify-center items-center mt-4">
+                            <canvas id="atomCanvas" width="200" height="200" class="shadow-inner shadow-black/50"></canvas>
+                        </div>
+
+                        <!-- Element Info -->
+                        <div id="elementInfo" class="mt-4 text-left">
+                            <h3 id="detailName" class="text-3xl font-extrabold text-indigo-400"></h3>
+                            <p id="detailSymbol" class="text-xl text-gray-300"></p>
+                            <p id="detailType" class="text-sm font-medium mt-1 p-1 inline-block rounded-full"></p>
+                            <div class="mt-3 space-y-2">
+                                <p><strong class="font-semibold text-gray-200">Atomic Number:</strong> <span id="detailNumber" class="text-gray-300"></span></p>
+                                <p><strong class="font-semibold text-gray-200">Electron Config:</strong> <span id="detailConfig" class="text-gray-300"></span></p>
+                                <p class="mt-4"><strong class="font-semibold text-lg text-gray-200">Description:</strong> <span id="detailDesc" class="text-gray-300"></span></p>
+                                <p class="mt-2 text-indigo-300 italic"><strong class="font-semibold text-lg text-gray-200">Fun Fact:</strong> <span id="detailFact" class="text-gray-300"></span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Compound Mixer -->
+                <div class="bg-gray-800 p-4 sm:p-6 rounded-xl shadow-2xl shadow-indigo-900/50">
+                    <h2 class="text-2xl font-bold mb-4 text-gray-200">Compound Mixer</h2>
+                    <p class="text-sm text-gray-400 mb-4">Select two elements to predict their basic ionic compound.</p>
+                    
+                    <div class="flex justify-between items-center space-x-2">
+                        <!-- Selector 1 -->
+                        <select id="mixerElement1" class="w-1/2 p-2 border border-gray-600 bg-gray-700 text-gray-100 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></select>
+                        <span class="text-xl font-bold text-gray-400">+</span>
+                        <!-- Selector 2 -->
+                        <select id="mixerElement2" class="w-1/2 p-2 border border-gray-600 bg-gray-700 text-gray-100 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"></select>
+                    </div>
+
+                    <button id="mixButton" class="w-full mt-4 py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition duration-150 shadow-md hover:shadow-lg">Mix Elements</button>
+
+                    <!-- Result -->
+                    <div id="mixerResult" class="mt-4 p-4 border border-indigo-700 bg-indigo-900/30 rounded-lg transition-all duration-300">
+                        <p id="compoundFormula" class="text-3xl font-extrabold text-indigo-300 text-center"></p>
+                        <p id="compoundName" class="text-lg text-gray-200 text-center mt-1"></p>
+                        <p id="compoundFacts" class="text-sm text-gray-400 text-center mt-2"></p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Element Data (All 118 Elements with coordinates and properties) ---
+        // Added valence property for the new compound mixer logic
+        const elementsData = [
+            // Period 1
+            { n: 1, s: 'H', name: 'Hydrogen', type: 'nonmetal', desc: 'The most abundant element in the universe. It is the lightest and simplest element, typically existing as a diatomic gas (H₂). It plays a crucial role in water and organic compounds.', fact: 'Makes up about 75% of the visible mass in the universe and powers the sun through nuclear fusion.', x: 1, y: 1, config: [1], valence: 1 },
+            { n: 2, s: 'He', name: 'Helium', type: 'nobleGas', desc: 'A colorless, odorless, tasteless, non-toxic, inert, monatomic gas. It is the second-lightest element and has the lowest boiling point of all elements, making it essential for cryogenics.', fact: 'It was first detected in the spectrum of the Sun, before being found on Earth. It is non-flammable, unlike Hydrogen.', x: 18, y: 1, config: [2], valence: 0 },
+            // Period 2
+            { n: 3, s: 'Li', name: 'Lithium', type: 'alkaliMetal', desc: 'A soft, silvery-white metal that is highly reactive and flammable. It is the lightest metal and is currently critical for the development of lightweight, high-capacity batteries.', fact: 'Due to its lightness and reactivity, Lithium metal must be stored under oil to prevent reaction with air or water.', x: 1, y: 2, config: [2, 1], valence: 1 },
+            { n: 4, s: 'Be', name: 'Beryllium', type: 'alkalineEarthMetal', desc: 'A toxic bivalent element that is light, strong, and brittle. Its alloys are prized for their stiffness and heat stability, often used in aerospace applications.', fact: 'Beryllium is transparent to X-rays, making it useful for X-ray window components.', x: 2, y: 2, config: [2, 2], valence: 2 },
+            { n: 5, s: 'B', name: 'Boron', type: 'metalloid', desc: 'A hard, black/brown element used in flares, rockets, and control rods in nuclear reactors. It exhibits properties between metals and nonmetals, and is essential for plant growth.', fact: 'Boron is a crucial component of Borax cleaning agent and is used to strengthen glass fiber and ceramics.', x: 13, y: 2, config: [2, 3], valence: 3 },
+            { n: 6, s: 'C', name: 'Carbon', type: 'nonmetal', desc: 'The backbone of all known life on Earth, known for its ability to form stable, complex molecular structures. It exists in various forms, including diamond, graphite, and fullerenes.', fact: 'It can form diamonds (the hardest known natural material) and graphite (a soft lubricant) and is the basis of organic chemistry.', x: 14, y: 2, config: [2, 4], valence: 4 },
+            { n: 7, s: 'N', name: 'Nitrogen', type: 'nonmetal', desc: 'A colorless, odorless, and mostly inert gas that makes up about 78% of Earth\'s atmosphere. It is a key component of amino acids and nucleic acids (DNA/RNA).', fact: 'Liquid nitrogen is used to rapidly freeze things, and nitrogen gas is often used in food packaging to keep food fresh.', x: 15, y: 2, config: [2, 5], valence: -3 },
+            { n: 8, s: 'O', name: 'Oxygen', type: 'nonmetal', desc: 'A highly reactive nonmetal and oxidizing agent that is essential for respiration in most organisms. It is typically found as a diatomic gas (O₂) or as ozone (O₃).', fact: 'It is the third most abundant element in the universe by mass and makes up nearly half of the Earth\'s crust.', x: 16, y: 2, config: [2, 6], valence: -2 },
+            { n: 9, s: 'F', name: 'Fluorine', type: 'halogen', desc: 'The most chemically reactive and electronegative of all the elements. It is a pale yellow gas that forms strong bonds, making it extremely difficult to handle.', fact: 'A small amount is added to drinking water and toothpaste (as fluoride) to help prevent tooth decay.', x: 17, y: 2, config: [2, 7], valence: -1 },
+            { n: 10, s: 'Ne', name: 'Neon', type: 'nobleGas', desc: 'An inert gas known for producing a distinct reddish-orange glow when used in low-pressure discharge tubes. It is one of the rarest elements in the atmosphere.', fact: 'It is the only noble gas that can be excited to emit visible light purely by electrical discharge, giving "neon signs" their iconic color.', x: 18, y: 2, config: [2, 8], valence: 0 },
+            // Period 3
+            { n: 11, s: 'Na', name: 'Sodium', type: 'alkaliMetal', desc: 'A soft, silvery-white metal that is extremely reactive, often reacting explosively with water. It is essential for animal life, maintaining fluid and electrolyte balance.', fact: 'Pure sodium is so reactive it must be stored in mineral oil to prevent contact with air and moisture.', x: 1, y: 3, config: [2, 8, 1], valence: 1 },
+            { n: 12, s: 'Mg', name: 'Magnesium', type: 'alkalineEarthMetal', desc: 'A light, silvery-white metal that is both strong and lightweight. It burns with a brilliant white flame and is a crucial component of human metabolism and plant chlorophyll.', fact: 'It is the core atom of the chlorophyll molecule, which plants use to convert sunlight into energy.', x: 2, y: 3, config: [2, 8, 2], valence: 2 },
+            { n: 13, s: 'Al', name: 'Aluminum', type: 'postTransitionMetal', desc: 'A soft, light, nonmagnetic, and ductile metal highly valued for its resistance to corrosion. It is the most abundant metal in the Earth\'s crust, commonly used in transportation and building.', fact: 'Aluminum was once considered a precious metal, more valuable than gold, until a cheap industrial method for refining was developed in 1886.', x: 13, y: 3, config: [2, 8, 3], valence: 3 },
+            { n: 14, s: 'Si', name: 'Silicon', type: 'metalloid', desc: 'A hard and brittle crystalline solid with a blue-gray metallic luster. It is a semiconductor, making it the fundamental material for modern electronics and microchips.', fact: 'Silicon is the second most abundant element in the Earth’s crust (after oxygen) and is the main ingredient in sand and glass.', x: 14, y: 3, config: [2, 8, 4], valence: 4 },
+            { n: 15, s: 'P', name: 'Phosphorus', type: 'nonmetal', desc: 'A highly reactive nonmetal that is vital to all living cells, forming the backbone of DNA and RNA, and energy carrier molecules like ATP. It exists in white, red, and black allotropes.', fact: 'White phosphorus glows faintly in the dark (chemiluminescence) and is so reactive it must be stored under water.', x: 15, y: 3, config: [2, 8, 5], valence: -3 },
+            { n: 16, s: 'S', name: 'Sulfur', type: 'nonmetal', desc: 'A bright yellow crystalline solid at room temperature. It is essential for all life, forming part of several amino acids, and is widely used in fertilizers, pesticides, and industrial chemicals.', fact: 'Sulfur compounds are known for their distinct, strong odor, often associated with rotten eggs or volcanoes.', x: 16, y: 3, config: [2, 8, 6], valence: -2 },
+            { n: 17, s: 'Cl', name: 'Chlorine', type: 'halogen', desc: 'A toxic, corrosive, yellowish-green gas. It is a powerful oxidizing agent widely used as a disinfectant and bleaching agent, especially in water treatment and cleaning products.', fact: 'The chlorine ion ($\text{Cl}^-$) is essential for human health and is a major component of table salt ($\text{NaCl}$) and stomach acid ($\text{HCl}$).', x: 17, y: 3, config: [2, 8, 7], valence: -1 },
+            { n: 18, s: 'Ar', name: 'Argon', type: 'nobleGas', desc: 'A colorless, odorless, inert gas. It is the most abundant noble gas in the Earth\'s atmosphere, primarily used in specialized lighting (like fluorescent bulbs) and welding to protect materials from oxidation.', fact: 'It is the third most common gas in the Earth\'s atmosphere, mostly produced from the radioactive decay of potassium-40.', x: 18, y: 3, config: [2, 8, 8], valence: 0 },
+            // Period 4 (Transition Metals and heavier elements use valence 1 or 2 as placeholder)
+            { n: 19, s: 'K', name: 'Potassium', type: 'alkaliMetal', desc: 'Soft, white metal that is even more reactive than sodium. As an electrolyte, it is crucial for heart function, nerve signals, and maintaining cell health.', fact: 'The name comes from the word "potash," an alkaline material derived from the ashes of plants.', x: 1, y: 4, config: [2, 8, 8, 1], valence: 1 },
+            { n: 20, s: 'Ca', name: 'Calcium', type: 'alkalineEarthMetal', desc: 'Soft gray metal. It is the fifth most abundant element and absolutely essential for building strong bones and teeth, as well as necessary for muscle contraction and blood clotting.', fact: 'Calcium gives seashells, limestone, and marble their hardness and structure.', x: 2, y: 4, config: [2, 8, 8, 2], valence: 2 },
+            { n: 21, s: 'Sc', name: 'Scandium', type: 'transitionMetal', desc: 'A soft, silvery-white metal used in high-performance aluminum alloys for aerospace parts and sports equipment like bicycle frames and baseball bats.', fact: 'Scandium is relatively rare and was one of the elements whose existence Mendeleev correctly predicted.', x: 3, y: 4, config: [2, 8, 9, 2], valence: 3 },
+            { n: 22, s: 'Ti', name: 'Titanium', type: 'transitionMetal', desc: 'A strong, low-density metal that is highly resistant to corrosion. It is widely used in aircraft, armor, naval vessels, and medical implants due to its biocompatibility.', fact: 'Titanium dioxide is one of the whitest pigments, used in everything from paint to sunscreen.', x: 4, y: 4, config: [2, 8, 10, 2], valence: 4 },
+            { n: 23, s: 'V', name: 'Vanadium', type: 'transitionMetal', desc: 'A hard, silvery-gray, ductile transition metal primarily used to make specialized, tough steel alloys (ferrovanadium) for axles and crankshafts.', fact: 'Its compounds are often beautifully colored; hence, the element is named after Vanadis, the Norse goddess of beauty.', x: 5, y: 4, config: [2, 8, 11, 2], valence: 3 },
+            { n: 24, s: 'Cr', name: 'Chromium', type: 'transitionMetal', desc: 'A steely-gray, lustrous, hard metal known for its brilliant polish and high resistance to corrosion. It is the main ingredient in stainless steel and used for "chrome plating."', fact: 'The name "Chromium" comes from the Greek word "chrōma," meaning color, because its compounds exhibit a vast range of vibrant colors.', x: 6, y: 4, config: [2, 8, 13, 1], valence: 3 },
+            { n: 25, s: 'Mn', name: 'Manganese', type: 'transitionMetal', desc: 'A brittle, silvery-gray metal used in the production of steel to improve hardness and strength. It is also an essential trace mineral in all living things.', fact: 'Manganese dioxide is a common material used in dry-cell batteries.', x: 7, y: 4, config: [2, 8, 13, 2], valence: 2 },
+            { n: 26, s: 'Fe', name: 'Iron', type: 'transitionMetal', desc: 'Shiny, ductile, silvery-gray metal. It is the fourth most abundant element and forms the core of the Earth. It is the primary component of steel and is crucial in blood (hemoglobin).', fact: 'The Earth’s magnetic field is generated by the movement of liquid iron in its outer core.', x: 8, y: 4, config: [2, 8, 14, 2], valence: 2 },
+            { n: 27, s: 'Co', name: 'Cobalt', type: 'transitionMetal', desc: 'A hard, silvery-white transition metal that is often used in magnets, high-strength alloys for jet engines, and as a beautiful blue pigment in glass and ceramics.', fact: 'Vitamin B12 is the only vitamin that contains an atom of Cobalt.', x: 9, y: 4, config: [2, 8, 15, 2], valence: 2 },
+            { n: 28, s: 'Ni', name: 'Nickel', type: 'transitionMetal', desc: 'A hard, silvery-white metal known for its smooth polish and resistance to corrosion and heat. It is vital in making stainless steel, coins, and superalloys.', fact: 'Nickel-Iron alloys are thought to make up the Earth\'s inner and outer cores, along with Iron.', x: 10, y: 4, config: [2, 8, 16, 2], valence: 2 },
+            { n: 29, s: 'Cu', name: 'Copper', type: 'transitionMetal', desc: 'A soft, malleable, and ductile metal with high thermal and electrical conductivity. It is essential for wiring, plumbing, and widely used in construction and coinage.', fact: 'One of the first metals ever mined and used by humans, dating back over 10,000 years.', x: 11, y: 4, config: [2, 8, 18, 1], valence: 1 },
+            { n: 30, s: 'Zn', name: 'Zinc', type: 'transitionMetal', desc: 'A medium-reactive metal used extensively to galvanize steel (coating to prevent rust). It is also a critical component in brass and a necessary trace element for human immune function.', fact: 'Zinc is used to galvanize steel to prevent rusting and is an essential mineral for our immune system.', x: 12, y: 4, config: [2, 8, 18, 2], valence: 2 },
+            { n: 31, s: 'Ga', name: 'Gallium', type: 'postTransitionMetal', desc: 'A soft, silvery metal that is brittle at low temperatures but melts just above room temperature (at $29.76^\circ\text{C}$). It is used in electronics for semiconductors and LEDs.', fact: 'Gallium is one of the few metals that is liquid near room temperature, allowing it to melt in the palm of your hand.', x: 13, y: 4, config: [2, 8, 18, 3], valence: 3 },
+            { n: 32, s: 'Ge', name: 'Germanium', type: 'metalloid', desc: 'A lustrous, hard, grayish-white element. It is an important semiconductor material used in fiber-optic cables and infrared optics.', fact: 'It was the element Mendeleev called "eka-silicon" and predicted its properties long before it was discovered in 1886.', x: 14, y: 4, config: [2, 8, 18, 4], valence: 4 },
+            { n: 33, s: 'As', name: 'Arsenic', type: 'metalloid', desc: 'A toxic element that occurs in several allotropes, most commonly a gray, brittle, crystalline solid. It is used in semiconductors and as a wood preservative.', fact: 'Historically, arsenic compounds were commonly used as poisons, but today they are used in trace amounts in some cancer treatments.', x: 15, y: 4, config: [2, 8, 18, 5], valence: -3 },
+            { n: 34, s: 'Se', name: 'Selenium', type: 'nonmetal', desc: 'A nonmetal with photovoltaic properties; it can convert light directly into electricity. It is an essential micronutrient for humans.', fact: 'Selenium is widely used in photocopiers and laser printers due to its ability to conduct electricity when exposed to light.', x: 16, y: 4, config: [2, 8, 18, 6], valence: -2 },
+            { n: 35, s: 'Br', name: 'Bromine', type: 'halogen', desc: 'The only nonmetallic element that is a liquid at room temperature, appearing as a reddish-brown, fuming, corrosive substance. Used in agricultural chemicals and flame retardants.', fact: 'Its name comes from the Greek word "bromos," meaning "stench" or "bad smell."', x: 17, y: 4, config: [2, 8, 18, 7], valence: -1 },
+            { n: 36, s: 'Kr', name: 'Krypton', type: 'nobleGas', desc: 'A colorless, odorless, inert noble gas. It is used in energy-efficient fluorescent light bulbs and is sometimes used in lasers for eye surgery.', fact: 'The light produced by a krypton lamp is powerful enough to be used in high-speed photography.', x: 18, y: 4, config: [2, 8, 18, 8], valence: 0 },
+            // Period 5 (Continuation of Transition, Post-transition, etc.)
+            { n: 37, s: 'Rb', name: 'Rubidium', type: 'alkaliMetal', desc: 'A soft, silvery-white metal, highly reactive, and used in atomic clocks and space vehicle propulsion systems.', fact: 'Rubidium is one of the most electropositive and alkaline elements and spontaneously ignites in air.', x: 1, y: 5, config: [2, 8, 18, 8, 1], valence: 1 },
+            { n: 38, s: 'Sr', name: 'Strontium', type: 'alkalineEarthMetal', desc: 'A soft, silvery-yellow metal used in fireworks to produce a brilliant red color and in specialized glass.', fact: 'The Strontium flame test produces a beautiful crimson red color.', x: 2, y: 5, config: [2, 8, 18, 8, 2], valence: 2 },
+            { n: 39, s: 'Y', name: 'Yttrium', type: 'transitionMetal', desc: 'A silvery metal used to make red phosphors for color televisions and in specialized laser technology.', fact: 'Yttrium is often grouped with the Lanthanides because of its similar chemical properties.', x: 3, y: 5, config: [2, 8, 18, 9, 2], valence: 3 },
+            { n: 40, s: 'Zr', name: 'Zirconium', type: 'transitionMetal', desc: 'A silvery-white, strong transition metal highly resistant to corrosion. It is primarily used in nuclear reactors due to its low neutron absorption cross-section.', fact: 'Zirconium is highly heat-resistant and is sometimes used as a substitute for platinum in jewelry.', x: 4, y: 5, config: [2, 8, 18, 10, 2], valence: 4 },
+            { n: 41, s: 'Nb', name: 'Niobium', type: 'transitionMetal', desc: 'A soft, gray, ductile transition metal used in stainless steel alloys and superconductors, notably in magnetic resonance imaging (MRI) scanners.', fact: 'Its superconductivity is exploited to create powerful electromagnets for scientific instruments.', x: 5, y: 5, config: [2, 8, 18, 12, 1], valence: 3 },
+            { n: 42, s: 'Mo', name: 'Molybdenum', type: 'transitionMetal', desc: 'A silvery-white, high melting point metal used to make hardened steel alloys and in high-temperature heating elements.', fact: 'It is an essential trace element in plant and animal nutrition, necessary for certain enzymes.', x: 6, y: 5, config: [2, 8, 18, 13, 1], valence: 3 },
+            { n: 43, s: 'Tc', name: 'Technetium', type: 'transitionMetal', desc: 'The lightest element with no stable isotopes; it is entirely radioactive. It is primarily used in medical diagnostic imaging.', fact: 'Technetium was the first element to be synthesized artificially, filling a gap in the periodic table.', x: 7, y: 5, config: [2, 8, 18, 13, 2], valence: 2 },
+            { n: 44, s: 'Ru', name: 'Ruthenium', type: 'transitionMetal', desc: 'A rare, hard, white transition metal belonging to the platinum group. It is used in hard-wearing electrical contacts and chemical catalysts.', fact: 'Ruthenium is a potent catalyst, sometimes capable of splitting water into hydrogen and oxygen.', x: 8, y: 5, config: [2, 8, 18, 15, 1], valence: 3 },
+            { n: 45, s: 'Rh', name: 'Rhodium', type: 'transitionMetal', desc: 'A rare, silvery-white, hard, and chemically inert metal. It is one of the most expensive precious metals, primarily used in catalytic converters.', fact: 'Rhodium is exceptionally reflective and is used to plate mirrors for specialized optical instruments.', x: 9, y: 5, config: [2, 8, 18, 16, 1], valence: 3 },
+            { n: 46, s: 'Pd', name: 'Palladium', type: 'transitionMetal', desc: 'A soft, silvery-white metal belonging to the platinum group. Its unique ability to absorb up to 900 times its own volume of hydrogen makes it vital in catalysis.', fact: 'Half of the palladium mined is used in catalytic converters to clean car exhaust fumes.', x: 10, y: 5, config: [2, 8, 18, 18, 0], valence: 2 },
+            { n: 47, s: 'Ag', name: 'Silver', type: 'transitionMetal', desc: 'A soft, white, lustrous transition metal, possessing the highest electrical and thermal conductivity of all metals. Used in jewelry, coinage, and electronics.', fact: 'Silver has natural antibacterial properties and is used in medical applications and water purification.', x: 11, y: 5, config: [2, 8, 18, 18, 1], valence: 1 },
+            { n: 48, s: 'Cd', name: 'Cadmium', type: 'transitionMetal', desc: 'A soft, bluish-white metal that is highly toxic. It is used in nickel-cadmium batteries and was historically used as a red/yellow pigment.', fact: 'Cadmium is one of the "heavy metals" and poses a significant environmental and health risk.', x: 12, y: 5, config: [2, 8, 18, 18, 2], valence: 2 },
+            { n: 49, s: 'In', name: 'Indium', type: 'postTransitionMetal', desc: 'A soft, silvery metal known for being highly ductile. It is mainly used to form the transparent electrodes in LCD screens and touchscreens (Indium Tin Oxide - ITO).', fact: 'Indium is so soft that a piece can be scored with a fingernail.', x: 13, y: 5, config: [2, 8, 18, 18, 3], valence: 3 },
+            { n: 50, s: 'Sn', name: 'Tin', type: 'postTransitionMetal', desc: 'A soft, silvery metal known for its low melting point and resistance to corrosion. It is widely used as a protective plating for steel (tin cans) and in alloys like bronze and solder.', fact: 'A phenomenon known as "tin pest" causes metallic tin to crumble into powder in extremely cold temperatures.', x: 14, y: 5, config: [2, 8, 18, 18, 4], valence: 4 },
+            { n: 51, s: 'Sb', name: 'Antimony', type: 'metalloid', desc: 'A lustrous gray metalloid, used mainly in flame-retardant materials and in certain types of batteries and semiconductor devices.', fact: 'The ancient Egyptians used antimony compounds as eye cosmetics (kohl).', x: 15, y: 5, config: [2, 8, 18, 18, 5], valence: -3 },
+            { n: 52, s: 'Te', name: 'Tellurium', type: 'metalloid', desc: 'A brittle, mildly toxic, silver-white metalloid. Used in alloys with copper and steel to improve their machinability.', fact: 'Tellurium is rarer than gold in the Earth’s crust, but its name means "Earth."', x: 16, y: 5, config: [2, 8, 18, 18, 6], valence: -2 },
+            { n: 53, s: 'I', name: 'Iodine', type: 'halogen', desc: 'A lustrous, nonmetallic element that forms a purple vapor when heated. It is essential for the production of thyroid hormones and is used as a disinfectant.', fact: 'Iodine is the heaviest of the stable halogens and one of the few solids among them at room temperature.', x: 17, y: 5, config: [2, 8, 18, 18, 7], valence: -1 },
+            { n: 54, s: 'Xe', name: 'Xenon', type: 'nobleGas', desc: 'A heavy, colorless, odorless, inert noble gas. It is used in high-intensity lamps (e.g., car headlights and cinematic projectors) and in specialized medical anesthesia.', fact: 'Xenon is used in ion thrusters to propel satellites in space.', x: 18, y: 5, config: [2, 8, 18, 18, 8], valence: 0 },
+            // Period 6 (Transition, Post-transition, etc., skipping 57-71 placeholder)
+            { n: 55, s: 'Cs', name: 'Cesium', type: 'alkaliMetal', desc: 'A soft, golden-silvery metal, highly reactive, and liquid near room temperature. It is the most electropositive stable element and is used in highly accurate atomic clocks.', fact: 'The definition of a second is based on the vibrational frequency of the Cesium-133 atom.', x: 1, y: 6, config: [2, 8, 18, 18, 8, 1], valence: 1 },
+            { n: 56, s: 'Ba', name: 'Barium', type: 'alkalineEarthMetal', desc: 'A soft, silvery metal. Its compounds are used to produce a brilliant green color in fireworks and are used in diagnostic medical imaging (Barium meal).', fact: 'Barium sulfate is opaque to X-rays, making it useful for imaging the digestive tract.', x: 2, y: 6, config: [2, 8, 18, 18, 8, 2], valence: 2 },
+            { n: 57, s: 'La', name: 'Lanthanum', type: 'lanthanide', desc: 'A soft, ductile, silvery-white metal and the first element in the lanthanide series. It is used in camera lenses due to its ability to increase the refractive index of glass.', fact: 'Lanthanum-nickel hydride can absorb large amounts of hydrogen gas, making it useful for hydrogen storage.', x: 3, y: 6, config: [2, 8, 18, 18, 9, 2], valence: 3 },
+            { n: 72, s: 'Hf', name: 'Hafnium', type: 'transitionMetal', desc: 'A lustrous, silvery, ductile metal that is highly resistant to corrosion. It is used in nuclear control rods because it is an excellent neutron absorber.', fact: 'Hafnium is named after *Hafnia*, the Latin name for Copenhagen, where it was discovered.', x: 4, y: 6, config: [2, 8, 18, 32, 10, 2], valence: 4 },
+            { n: 73, s: 'Ta', name: 'Tantalum', type: 'transitionMetal', desc: 'A rare, hard, blue-gray metal that is highly resistant to corrosion and is an excellent conductor of heat and electricity. Used mainly in electronic components (capacitors) and surgical implants.', fact: 'Tantalum gets its name from Tantalus, a figure from Greek mythology, because it is resistant to reacting with acids.', x: 5, y: 6, config: [2, 8, 18, 32, 11, 2], valence: 5 },
+            { n: 74, s: 'W', name: 'Tungsten', type: 'transitionMetal', desc: 'A rare, hard metal known for having the highest melting point of all pure elements, making it ideal for use in light bulb filaments and high-speed cutting tools.', fact: 'Its symbol "W" comes from its German name, *Wolfram*.', x: 6, y: 6, config: [2, 8, 18, 32, 12, 2], valence: 6 },
+            { n: 75, s: 'Re', name: 'Rhenium', type: 'transitionMetal', desc: 'A silvery-white, heavy, rare transition metal with one of the highest melting points. It is used primarily in high-temperature superalloys for jet engines.', fact: 'Rhenium is one of the last naturally occurring elements to be discovered.', x: 7, y: 6, config: [2, 8, 18, 32, 13, 2], valence: 4 },
+            { n: 76, s: 'Os', name: 'Osmium', type: 'transitionMetal', desc: 'A hard, brittle, bluish-white transition metal and the densest element found naturally. It is used in high-wear applications like pen tips and instrument pivots.', fact: 'Osmium has an intense, pungent smell, from which its name (Greek for "smell") is derived.', x: 8, y: 6, config: [2, 8, 18, 32, 14, 2], valence: 4 },
+            { n: 77, s: 'Ir', name: 'Iridium', type: 'transitionMetal', desc: 'A very hard, brittle, silvery-white transition metal, and the second densest element. Highly resistant to corrosion, even at high temperatures, making it useful in high-performance electrodes.', fact: 'The thin layer of Iridium in the Earth\'s crust is evidence of the asteroid impact that likely wiped out the dinosaurs 66 million years ago.', x: 9, y: 6, config: [2, 8, 18, 32, 15, 2], valence: 4 },
+            { n: 78, s: 'Pt', name: 'Platinum', type: 'transitionMetal', desc: 'A dense, malleable, ductile, highly unreactive, and valuable silvery-white precious metal. It is used extensively in catalytic converters, jewelry, and laboratory equipment.', fact: 'All the world\'s platinum, poured into a single cube, would only measure about 25 feet (8 meters) per side.', x: 10, y: 6, config: [2, 8, 18, 32, 17, 1], valence: 2 },
+            { n: 79, s: 'Au', name: 'Gold', type: 'transitionMetal', desc: 'A soft, dense, malleable, and ductile yellow precious metal. It is one of the least reactive chemical elements, resistant to acid and corrosion, making it ideal for electronics and jewelry.', fact: 'Nearly all the gold on Earth is thought to have come from the collision of neutron stars in space.', x: 11, y: 6, config: [2, 8, 18, 32, 18, 1], valence: 1 },
+            { n: 80, s: 'Hg', name: 'Mercury', type: 'transitionMetal', desc: 'A heavy, silvery d-block element and the only metallic element that is a liquid at standard conditions. It is highly toxic and used in thermometers, barometers, and specialized lighting.', fact: 'Mercury is the only metal that is liquid at room temperature, but it is too toxic to handle.', x: 12, y: 6, config: [2, 8, 18, 32, 18, 2], valence: 2 },
+            { n: 81, s: 'Tl', name: 'Thallium', type: 'postTransitionMetal', desc: 'A soft, gray post-transition metal that resembles tin. Highly toxic and historically used in rat poisons, but now primarily used in infrared optics and photomultiplier tubes.', fact: 'Thallium is odorless and tasteless, making it a dangerous and untraceable poison.', x: 13, y: 6, config: [2, 8, 18, 32, 18, 3], valence: 3 },
+            { n: 82, s: 'Pb', name: 'Lead', type: 'postTransitionMetal', desc: 'A soft, malleable, heavy post-transition metal. It is famously used in car batteries and historically in pipes and paints, though its use is now restricted due to its toxicity.', fact: 'Lead has been used by humans for over 7,000 years due to its ease of mining and malleability.', x: 14, y: 6, config: [2, 8, 18, 32, 18, 4], valence: 2 },
+            { n: 83, s: 'Bi', name: 'Bismuth', type: 'postTransitionMetal', desc: 'A brittle, crystalline, white post-transition metal with a slightly pink tinge. It is the most naturally diamagnetic metal and the heaviest stable element (all heavier elements are radioactive).', fact: 'Its compounds are used in cosmetics and pepto-bismol to soothe upset stomachs.', x: 15, y: 6, config: [2, 8, 18, 32, 18, 5], valence: 3 },
+            { n: 84, s: 'Po', name: 'Polonium', type: 'metalloid', desc: 'A rare and extremely radioactive metalloid discovered by Marie Curie. It is used as a lightweight heat source in spacecraft and as a source of neutrons.', fact: 'Polonium is incredibly dangerous; a single microgram is enough to kill a human.', x: 16, y: 6, config: [2, 8, 18, 32, 18, 6], valence: -2 },
+            { n: 85, s: 'At', name: 'Astatine', type: 'halogen', desc: 'The rarest naturally occurring element in the Earth\'s crust and highly radioactive. Its properties are largely inferred, as only trace amounts have ever been produced.', fact: 'It is so rare that the entire Earth\'s crust is estimated to contain less than 1 ounce of it at any given time.', x: 17, y: 6, config: [2, 8, 18, 32, 18, 7], valence: -1 },
+            { n: 86, s: 'Rn', name: 'Radon', type: 'nobleGas', desc: 'A colorless, odorless, radioactive noble gas. It is a decay product of uranium and is considered a health hazard when accumulated in basements due to its radioactivity.', fact: 'Radon is the heaviest known gas and is considered a significant indoor air pollutant.', x: 18, y: 6, config: [2, 8, 18, 32, 18, 8], valence: 0 },
+            // Period 7 (Transition, Post-transition, etc., skipping 89-103 placeholder)
+            { n: 87, s: 'Fr', name: 'Francium', type: 'alkaliMetal', desc: 'The second most electropositive element, and the last naturally occurring element. It is extremely rare and highly radioactive, with a half-life of only 22 minutes.', fact: 'It is estimated that there is only about 1 ounce of Francium naturally present in the Earth’s crust at any time.', x: 1, y: 7, config: [2, 8, 18, 32, 18, 8, 1], valence: 1 },
+            { n: 88, s: 'Ra', name: 'Radium', type: 'alkalineEarthMetal', desc: 'An alkaline earth metal that is highly radioactive, used in luminous paints for watches until its dangers were fully understood. It glows faintly in the dark.', fact: 'Radium\'s discovery by Marie and Pierre Curie was a major breakthrough in the study of radioactivity.', x: 2, y: 7, config: [2, 8, 18, 32, 18, 8, 2], valence: 2 },
+            { n: 89, s: 'Ac', name: 'Actinium', type: 'actinide', desc: 'A soft, silvery-white, highly radioactive element and the first element in the actinide series. It is used in radio-isotope thermoelectric generators.', fact: 'Actinium is about 150 times more radioactive than radium and emits a powerful blue glow.', x: 3, y: 7, config: [2, 8, 18, 32, 18, 9, 2], valence: 3 },
+            { n: 104, s: 'Rf', name: 'Rutherfordium', type: 'transitionMetal', desc: 'A synthetic, extremely radioactive element. It has been used to study its chemical properties, which are similar to Hafnium (Hf).', fact: 'Named after Ernest Rutherford, who is considered the father of nuclear physics.', x: 4, y: 7, config: [2, 8, 18, 32, 32, 10, 2], valence: 4 },
+            { n: 105, s: 'Db', name: 'Dubnium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element whose chemical properties are thought to be similar to Tantalum (Ta).', fact: 'Named after the city of Dubna, Russia, where the element was first synthesized.', x: 5, y: 7, config: [2, 8, 18, 32, 32, 11, 2], valence: 5 },
+            { n: 106, s: 'Sg', name: 'Seaborgium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. It is the first element named after a living scientist, Glenn T. Seaborg.', fact: 'Its stability in an aqueous solution is similar to that of its lighter congener, Tungsten (W).', x: 6, y: 7, config: [2, 8, 18, 32, 32, 12, 2], valence: 6 },
+            { n: 107, s: 'Bh', name: 'Bohrium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. Its chemical properties are difficult to study due to its short half-life.', fact: 'Named in honor of Danish physicist Niels Bohr, known for his quantum model of the atom.', x: 7, y: 7, config: [2, 8, 18, 32, 32, 13, 2], valence: 4 },
+            { n: 108, s: 'Hs', name: 'Hassium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. Its chemical properties are similar to Osmium (Os).', fact: 'Named after the German state of Hesse, where it was discovered.', x: 8, y: 7, config: [2, 8, 18, 32, 32, 14, 2], valence: 4 },
+            { n: 109, s: 'Mt', name: 'Meitnerium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. Predicted to be a very dense metal.', fact: 'Named after Lise Meitner, a physicist who discovered nuclear fission.', x: 9, y: 7, config: [2, 8, 18, 32, 32, 15, 2], valence: 4 },
+            { n: 110, s: 'Ds', name: 'Darmstadtium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. Named after the German city of Darmstadt.', fact: 'It is predicted to be a solid under normal conditions and have properties of a noble metal.', x: 10, y: 7, config: [2, 8, 18, 32, 32, 16, 2], valence: 2 },
+            { n: 111, s: 'Rg', name: 'Roentgenium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. Named after Wilhelm Conrad Röntgen, the discoverer of X-rays.', x: 11, y: 7, config: [2, 8, 18, 32, 32, 17, 2], valence: 1 },
+            { n: 112, s: 'Cn', name: 'Copernicium', type: 'transitionMetal', desc: 'A synthetic, highly radioactive element. Predicted to be a volatile metal like mercury.', fact: 'Named after the astronomer Nicolaus Copernicus.', x: 12, y: 7, config: [2, 8, 18, 32, 32, 18, 2], valence: 2 },
+            { n: 113, s: 'Nh', name: 'Nihonium', type: 'postTransitionMetal', desc: 'A synthetic, extremely radioactive element. Its discovery was credited to Japan.', fact: 'Nihonium is the first element on the periodic table to be discovered in an Asian country.', x: 13, y: 7, config: [2, 8, 18, 32, 32, 18, 3], valence: 3 },
+            { n: 114, s: 'Fl', name: 'Flerovium', type: 'postTransitionMetal', desc: 'A synthetic, highly radioactive element. Named after the Flerov Laboratory of Nuclear Reactions.', fact: 'It is predicted to fall within the "island of stability" for superheavy elements.', x: 14, y: 7, config: [2, 8, 18, 32, 32, 18, 4], valence: 4 },
+            { n: 115, s: 'Mc', name: 'Moscovium', type: 'postTransitionMetal', desc: 'A synthetic, highly radioactive element named after Moscow Oblast, Russia.', fact: 'It has an extremely short half-life, making chemical study very challenging.', x: 15, y: 7, config: [2, 8, 18, 32, 32, 18, 5], valence: 3 },
+            { n: 116, s: 'Lv', name: 'Livermorium', type: 'postTransitionMetal', desc: 'A synthetic, highly radioactive element. Named after the Lawrence Livermore National Laboratory.', fact: 'It decays very quickly via alpha decay into Flerovium ($\text{Fl}$).', x: 16, y: 7, config: [2, 8, 18, 32, 32, 18, 6], valence: -2 },
+            { n: 117, s: 'Ts', name: 'Tennessine', type: 'halogen', desc: 'A synthetic, extremely radioactive element. The second-to-last element of the seventh period.', fact: 'It is named after the state of Tennessee, known for its contributions to superheavy element research.', x: 17, y: 7, config: [2, 8, 18, 32, 32, 18, 7], valence: -1 },
+            { n: 118, s: 'Og', name: 'Oganesson', type: 'nobleGas', desc: 'A synthetic, highly radioactive element. The heaviest element currently on the periodic table. It is the only noble gas that is not fully confirmed to have noble gas properties.', fact: 'Named after the Russian nuclear physicist Yuri Oganessian.', x: 18, y: 7, config: [2, 8, 18, 32, 32, 18, 8], valence: 0 },
+            // F-block Lanthanides (La is in main table, 58-71 go below) - Assume Valence 3
+            { n: 58, s: 'Ce', name: 'Cerium', type: 'lanthanide', desc: 'The most abundant of the lanthanides. It is used as a polishing agent and a catalyst in self-cleaning ovens.', fact: 'Used in flints for cigarette lighters due to its pyrophoric (fire-producing) properties.', x: 4, y: 8, config: [2, 8, 18, 19, 9, 2], block: 'f', valence: 3 },
+            { n: 59, s: 'Pr', name: 'Praseodymium', type: 'lanthanide', desc: 'A soft, silvery, malleable metal. Used to make powerful magnets and in welding goggles due to its ability to filter yellow light.', fact: 'Praseodymium glass filters are used in high-power light sources.', x: 5, y: 8, config: [2, 8, 18, 21, 8, 2], block: 'f', valence: 3 },
+            { n: 60, s: 'Nd', name: 'Neodymium', type: 'lanthanide', desc: 'A soft, silvery metal. Critical component in Neodymium magnets, the strongest permanent magnets commercially available.', fact: 'Neodymium magnets are used in headphones, microphones, and wind turbines.', x: 6, y: 8, config: [2, 8, 18, 22, 8, 2], block: 'f', valence: 3 },
+            { n: 61, s: 'Pm', name: 'Promethium', type: 'lanthanide', desc: 'A highly radioactive lanthanide. Used in specialized luminous paint and possibly as a compact X-ray source.', fact: 'It is the only radioactive lanthanide and has no stable isotopes.', x: 7, y: 8, config: [2, 8, 18, 23, 8, 2], block: 'f', valence: 3 },
+            { n: 62, s: 'Sm', name: 'Samarium', type: 'lanthanide', desc: 'A hard, brittle metal used in powerful permanent magnets that operate at high temperatures (Samarium-Cobalt magnets).', fact: 'Samarium is used in nuclear reactor control rods to absorb neutrons.', x: 8, y: 8, config: [2, 8, 18, 24, 8, 2], block: 'f', valence: 3 },
+            { n: 63, s: 'Eu', name: 'Europium', type: 'lanthanide', desc: 'The most reactive of the lanthanides. Its compounds are used as phosphors (red and blue) in display screens.', fact: 'Europium is critical for creating the red color in older cathode-ray tube televisions.', x: 9, y: 8, config: [2, 8, 18, 25, 8, 2], block: 'f', valence: 3 },
+            { n: 64, s: 'Gd', name: 'Gadolinium', type: 'lanthanide', desc: 'A silvery-white metal used in MRI contrast agents and in nuclear reactor shielding due to its high neutron capture cross-section.', fact: 'Gadolinium compounds have a powerful magnetic effect, making them ideal for medical imaging.', x: 10, y: 8, config: [2, 8, 18, 25, 9, 2], block: 'f', valence: 3 },
+            { n: 65, s: 'Tb', name: 'Terbium', type: 'lanthanide', desc: 'A silvery-white, rare earth metal. Its compounds emit a vibrant green light, making it a key component in green phosphors for TV screens and energy-efficient lighting.', fact: 'Terbium is used in a material called Terfenol-D, which changes shape dramatically in a magnetic field.', x: 11, y: 8, config: [2, 8, 18, 27, 8, 2], block: 'f', valence: 3 },
+            { n: 66, s: 'Dy', name: 'Dysprosium', type: 'lanthanide', desc: 'A soft, silvery metal. It has one of the highest magnetic strengths of any element and is used in hard disk drives and electric vehicle motors.', fact: 'Dysprosium is often alloyed with Terbium to create specialized magnets.', x: 12, y: 8, config: [2, 8, 18, 28, 8, 2], block: 'f', valence: 3 },
+            { n: 67, s: 'Ho', name: 'Holmium', type: 'lanthanide', desc: 'A soft, silvery metal. It has the highest magnetic moment of any naturally occurring element and is used in solid-state lasers.', fact: 'Holmium has been used to create magnetic poles in highly technical equipment.', x: 13, y: 8, config: [2, 8, 18, 29, 8, 2], block: 'f', valence: 3 },
+            { n: 68, s: 'Er', name: 'Erbium', type: 'lanthanide', desc: 'A soft, malleable metal. Used as a photographic filter and in optical amplifiers for fiber optic communications.', fact: 'Erbium can color glass and ceramic a beautiful pink or rose color.', x: 14, y: 8, config: [2, 8, 18, 30, 8, 2], block: 'f', valence: 3 },
+            { n: 69, s: 'Tm', name: 'Thulium', type: 'lanthanide', desc: 'A soft, malleable metal. It is the least abundant of the rare earth elements and is used in some portable X-ray devices.', fact: 'Thulium can be used to generate a blue light in certain laser applications.', x: 15, y: 8, config: [2, 8, 18, 31, 8, 2], block: 'f', valence: 3 },
+            { n: 70, s: 'Yb', name: 'Ytterbium', type: 'lanthanide', desc: 'A soft, silvery metal. Used in stress gauges and as a dopant in high-powered fiber lasers.', fact: 'Ytterbium can be used to create very precise optical atomic clocks.', x: 16, y: 8, config: [2, 8, 18, 32, 8, 2], block: 'f', valence: 3 },
+            { n: 71, s: 'Lu', name: 'Lutetium', type: 'lanthanide', desc: 'The final element in the lanthanide series. Used in specialized catalysts and in medical imaging and therapy.', fact: 'Lutetium is the most expensive of the rare earth metals.', x: 17, y: 8, config: [2, 8, 18, 32, 9, 2], block: 'f', valence: 3 },
+            // F-block Actinides (Ac is in main table, 90-103 go below) - Assume Valence 3
+            { n: 90, s: 'Th', name: 'Thorium', type: 'actinide', desc: 'A weakly radioactive metal used in gas lantern mantles and sometimes considered a potential fuel source for nuclear power.', fact: 'Thorium is more abundant in the Earth’s crust than uranium and can be used as a nuclear fuel.', x: 4, y: 9, config: [2, 8, 18, 32, 18, 10, 2], block: 'f', valence: 4 },
+            { n: 91, s: 'Pa', name: 'Protactinium', type: 'actinide', desc: 'A rare, highly radioactive, toxic metal. Used primarily for scientific research.', fact: 'Its radioactivity makes it difficult and expensive to handle safely.', x: 5, y: 9, config: [2, 8, 18, 32, 20, 9, 2], block: 'f', valence: 5 },
+            { n: 92, s: 'U', name: 'Uranium', type: 'actinide', desc: 'A naturally occurring, heavy, radioactive metal. It is the primary fuel source for nuclear power plants and nuclear weapons.', fact: 'Uranium is about 18 times denser than water.', x: 6, y: 9, config: [2, 8, 18, 32, 21, 9, 2], block: 'f', valence: 6 },
+            { n: 93, s: 'Np', name: 'Neptunium', type: 'actinide', desc: 'A radioactive, synthetic actinide. The first transuranic element produced synthetically (heavier than uranium).', fact: 'Named after the planet Neptune, just as Uranium was named after Uranus.', x: 7, y: 9, config: [2, 8, 18, 32, 22, 9, 2], block: 'f', valence: 5 },
+            { n: 94, s: 'Pu', name: 'Plutonium', type: 'actinide', desc: 'A highly radioactive, toxic, and silvery metal. Used primarily as fuel in nuclear reactors and nuclear weapons.', fact: 'Plutonium is so reactive that a small piece can feel warm to the touch due to its own radioactive decay.', x: 8, y: 9, config: [2, 8, 18, 32, 24, 8, 2], block: 'f', valence: 4 },
+            { n: 95, s: 'Am', name: 'Americium', type: 'actinide', desc: 'A radioactive, synthetic element. It is used in commercial smoke detectors as a source of alpha particles.', fact: 'The smoke detector application uses Americium-241, a long-lived isotope.', x: 9, y: 9, config: [2, 8, 18, 32, 25, 8, 2], block: 'f', valence: 3 },
+            { n: 96, s: 'Cm', name: 'Curium', type: 'actinide', desc: 'A hard, dense, radioactive metal. Used as a power source for space probes and medical instruments due to its high-energy alpha decay.', fact: 'Named after the famous scientists Marie and Pierre Curie.', x: 10, y: 9, config: [2, 8, 18, 32, 25, 9, 2], block: 'f', valence: 3 },
+            { n: 97, s: 'Bk', name: 'Berkelium', type: 'actinide', desc: 'A synthetic, radioactive metal. Named after Berkeley, California, the location of its discovery.', fact: 'It was first produced by bombarding Americium with alpha particles.', x: 11, y: 9, config: [2, 8, 18, 32, 27, 8, 2], block: 'f', valence: 3 },
+            { n: 98, s: 'Cf', name: 'Californium', type: 'actinide', desc: 'A synthetic, radioactive metal. One of the most expensive elements to produce, used primarily as a strong neutron emitter.', fact: 'It is so potent that it can be used to start nuclear reactors.', x: 12, y: 9, config: [2, 8, 18, 32, 28, 8, 2], block: 'f', valence: 3 },
+            { n: 99, s: 'Es', name: 'Einsteinium', type: 'actinide', desc: 'A synthetic, radioactive metal. Discovered in the debris of the first hydrogen bomb explosion.', fact: 'Named in honor of Albert Einstein.', x: 13, y: 9, config: [2, 8, 18, 32, 29, 8, 2], block: 'f', valence: 3 },
+            { n: 100, s: 'Fm', name: 'Fermium', type: 'actinide', desc: 'A synthetic, radioactive metal. Also discovered in the fallout of the first hydrogen bomb.', fact: 'Named in honor of physicist Enrico Fermi.', x: 14, y: 9, config: [2, 8, 18, 32, 30, 8, 2], block: 'f', valence: 3 },
+            { n: 101, s: 'Md', name: 'Mendelevium', type: 'actinide', desc: 'A synthetic, radioactive element. Discovered by bombarding Einsteinium with alpha particles.', fact: 'Named in honor of Dmitri Mendeleev, the father of the periodic table.', x: 15, y: 9, config: [2, 8, 18, 32, 31, 8, 2], block: 'f', valence: 3 },
+            { n: 102, s: 'No', name: 'Nobelium', type: 'actinide', desc: 'A synthetic, radioactive element. Named in honor of Alfred Nobel, the inventor of dynamite.', fact: 'It is highly difficult to study due to its short half-life.', x: 16, y: 9, config: [2, 8, 18, 32, 32, 8, 2], block: 'f', valence: 2 },
+            { n: 103, s: 'Lr', name: 'Lawrencium', type: 'actinide', desc: 'The last element in the actinide series. A synthetic, highly radioactive element.', fact: 'Named in honor of Ernest Lawrence, inventor of the cyclotron.', x: 17, y: 9, config: [2, 8, 18, 32, 32, 8, 3], block: 'f', valence: 3 },
+        ].sort((a, b) => a.n - b.n);
+
+        // Map element symbols to their full data object for easy lookup
+        const elementMap = elementsData.reduce((acc, el) => {
+            acc[el.s] = el;
+            return acc;
+        }, {});
+
+        // --- Utility Functions ---
+
+        /**
+         * Finds the greatest common divisor using the Euclidean algorithm.
+         * @param {number} a
+         * @param {number} b
+         * @returns {number}
+         */
+        function gcd(a, b) {
+            return b === 0 ? a : gcd(b, a % b);
+        }
+
+        /**
+         * Converts element type string to Tailwind color class.
+         * @param {string} type 
+         * @returns {string}
+         */
+        const getTypeClass = (type) => `bg-${type} hover:bg-${type.replace(/-\d+$/, '')}-600`;
+
+        /**
+         * Renders the periodic table into the DOM.
+         */
+        function renderPeriodicTable() {
+            const container = document.getElementById('periodicTable');
+            container.innerHTML = '';
+            
+            // Generate a sparse grid array for placement (9 rows x 18 cols)
+            const grid = Array.from({ length: 9 * 18 }, () => null);
+
+            elementsData.forEach(el => {
+                let row = el.y;
+                let col = el.x;
+
+                // Adjust for f-block placement in the visual layout (rows 8 and 9)
+                if (el.type === 'lanthanide' && el.n > 57) {
+                    row = 8; 
+                    col = el.n - 54; // 58 -> col 4, 71 -> col 17
+                } else if (el.type === 'actinide' && el.n > 89) {
+                    row = 9; 
+                    col = el.n - 86; // 90 -> col 4, 103 -> col 17
+                }
+                
+                // Calculate index in the 1D grid array (0-indexed)
+                const index = (row - 1) * 18 + (col - 1);
+                
+                // Create the element block HTML
+                const elementDiv = document.createElement('div');
+                elementDiv.className = `p-1 cursor-pointer rounded-md transition duration-150 transform hover:scale-105 shadow-md border border-gray-700 text-center ${getTypeClass(el.type)}`;
+                elementDiv.innerHTML = `
+                    <div class="text-xs font-bold text-gray-900">${el.n}</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-gray-900 leading-none">${el.s}</div>
+                    <div class="hidden sm:block text-[8px] sm:text-xs text-gray-900 opacity-90">${el.name}</div>
+                `;
+                elementDiv.onclick = () => showElementDetails(el.s);
+                
+                // Place it in the grid array
+                grid[index] = elementDiv;
+            });
+
+            // Render the grid, handling empty spaces
+            grid.forEach((elementDiv, index) => {
+                if (elementDiv) {
+                    container.appendChild(elementDiv);
+                } else {
+                    const emptyDiv = document.createElement('div');
+                    const row = Math.floor(index / 18) + 1;
+                    const col = (index % 18) + 1;
+                    
+                    // Add the '57-71' and '89-103' placeholders in the main grid
+                    if (row === 6 && col === 3) {
+                        emptyDiv.innerHTML = '<div class="p-1 text-xs placeholder-text font-semibold cursor-default text-gray-500">57-71</div>';
+                    } else if (row === 7 && col === 3) {
+                         emptyDiv.innerHTML = '<div class="p-1 text-xs placeholder-text font-semibold cursor-default text-gray-500">89-103</div>';
+                    } else {
+                        emptyDiv.className = 'w-full h-full'; // Empty spacer
+                    }
+                    container.appendChild(emptyDiv);
+                }
+            });
+        }
+        
+        // --- Atomic Model Drawing (2D Simulation) ---
+        let animationFrameId;
+
+        /**
+         * Draws the animated 2D atomic model on the canvas.
+         * @param {object} element The element data object.
+         */
+        function drawAtom(element) {
+            const canvas = document.getElementById('atomCanvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            const centerX = W / 2;
+            const centerY = H / 2;
+            const config = element.config; // e.g., [2, 8, 1]
+
+            // Clear previous animation frame if any
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+
+            let startTime = performance.now();
+
+            const animate = (timestamp) => {
+                const elapsed = timestamp - startTime;
+                
+                ctx.clearRect(0, 0, W, H);
+
+                // Draw Nucleus (Protons + Neutrons)
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 15, 0, Math.PI * 2);
+                // Use a neutral bright color for nucleus
+                ctx.fillStyle = '#C7D2FE'; // Indigo-200 for contrast in dark mode
+                ctx.fill();
+                ctx.fillStyle = '#111827'; // Dark gray text for contrast
+                ctx.font = '12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(element.n, centerX, centerY); // Atomic Number (Protons)
+                
+                // Draw Electron Shells and Electrons
+                let shellRadius = 30; // Starting radius for the first shell
+
+                config.forEach((electronsInShell, shellIndex) => {
+                    if (electronsInShell === 0) return;
+                    
+                    // Draw the shell path
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, shellRadius, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(255, 255, 255, 0.2)`; // Light gray for shells
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    // Calculate electron positions
+                    for (let i = 0; i < electronsInShell; i++) {
+                        const baseAngle = (i / electronsInShell) * (Math.PI * 2);
+                        // Slower rotation for outer shells
+                        const rotationSpeed = (0.3 + (shellIndex * 0.1)) / 1000; 
+                        const angle = baseAngle + elapsed * rotationSpeed; 
+
+                        const x = centerX + shellRadius * Math.cos(angle);
+                        const y = centerY + shellRadius * Math.sin(angle);
+
+                        // Draw the electron
+                        ctx.beginPath();
+                        ctx.arc(x, y, 3, 0, Math.PI * 2); // Electron size
+                        ctx.fillStyle = '#60A5FA'; // Bright blue for electrons
+                        ctx.fill();
+                    }
+
+                    shellRadius += 20; // Increase radius for the next shell
+                });
+
+                animationFrameId = requestAnimationFrame(animate);
+            };
+
+            animate(startTime);
+        }
+
+        /**
+         * Updates the detail view with the selected element's data.
+         * @param {string} symbol Element symbol (e.g., 'H', 'Fe').
+         */
+        function showElementDetails(symbol) {
+            const element = elementMap[symbol];
+            if (!element) return;
+
+            document.getElementById('detailName').textContent = element.name;
+            document.getElementById('detailSymbol').textContent = element.s;
+            document.getElementById('detailNumber').textContent = element.n;
+            document.getElementById('detailConfig').textContent = element.config.join(', ');
+            document.getElementById('detailDesc').textContent = element.desc;
+            document.getElementById('detailFact').textContent = element.fact;
+            
+            // Set element type styling
+            const typeEl = document.getElementById('detailType');
+            typeEl.textContent = element.type.replace(/([A-Z])/g, ' $1').trim(); // Format camelCase to spaces
+            typeEl.className = `text-sm font-medium mt-1 p-1 inline-block rounded-full text-white capitalize ${getTypeClass(element.type)} shadow-md`;
+
+            // Draw the atomic model
+            drawAtom(element);
+        }
+        
+        // --- Compound Mixer Logic (Rule-Based) ---
+        
+        /**
+         * Generates the compound formula, name, and fact based on two elements.
+         * Assumes ionic bonding for simplicity (Metal + Nonmetal).
+         */
+        function calculateCompound(el1, el2) {
+            // Determine Cation (Metal/Positive) and Anion (Nonmetal/Negative)
+            let cation, anion;
+            let fact;
+
+            const valence1 = el1.valence || 0;
+            const valence2 = el2.valence || 0;
+
+            // Simple rules for ionic bonding priority: Cation is usually the Metal (positive valence)
+            // Note: Hydrogen is an exception, can be H+ (cation) or H- (anion, hydride)
+            if (valence1 > 0 && valence2 < 0) {
+                cation = el1;
+                anion = el2;
+                fact = `This is a simple ionic compound where the ${cation.name} cation donates electrons to the ${anion.name} anion.`;
+            } else if (valence2 > 0 && valence1 < 0) {
+                cation = el2;
+                anion = el1;
+                fact = `This is a simple ionic compound where the ${cation.name} cation donates electrons to the ${anion.name} anion.`;
+            } else if (el1.name === 'Hydrogen' && valence2 < 0) {
+                 // Special case: Hydrogen (H+) acts as cation
+                 cation = el1;
+                 anion = el2;
+                 fact = `Hydrogen (acting as a cation) bonds with the ${anion.name} anion to form this compound, which is usually an acid or hydride.`;
+            } else if (el2.name === 'Hydrogen' && valence1 < 0) {
+                 // Special case: Hydrogen (H+) acts as cation
+                 cation = el2;
+                 anion = el1;
+                 fact = `Hydrogen (acting as a cation) bonds with the ${anion.name} anion to form this compound, which is usually an acid or hydride.`;
+            } else {
+                return { 
+                    formula: 'N/A', 
+                    name: 'Cannot Form Simple Ionic Compound', 
+                    facts: 'One element must be a cation (positive charge, metal or Hydrogen) and the other an anion (negative charge, nonmetal) for a simple ionic bond.'
+                };
+            }
+
+            // Cross-multiplying charges to find the ratio (Least Common Multiple logic)
+            const chargeA = Math.abs(cation.valence);
+            const chargeB = Math.abs(anion.valence);
+            
+            let countA = chargeB;
+            let countB = chargeA;
+
+            // Reduce to lowest ratio (e.g., Ca^2+ and O^2- simplifies to CaO, not Ca2O2)
+            const divisor = gcd(countA, countB);
+            countA /= divisor;
+            countB /= divisor;
+
+            // 1. Generate Formula HTML
+            const formulaA = cation.s + (countA > 1 ? `<span class="formula-sub">${countA}</span>` : '');
+            const formulaB = anion.s + (countB > 1 ? `<span class="formula-sub">${countB}</span>` : '');
+            const formula = formulaA + formulaB;
+
+            // 2. Generate Compound Name
+            
+            // Non-metal naming: change suffix to -ide
+            let anionName = anion.name;
+            if (anion.type === 'halogen' || anion.name === 'Oxygen' || anion.name === 'Sulfur' || anion.name === 'Nitrogen' || anion.name === 'Phosphorus') {
+                anionName = anionName.toLowerCase();
+                if (anionName.endsWith('ine')) { // Halogens: Fluorine -> Fluoride
+                    anionName = anionName.slice(0, -3) + 'ide';
+                } else if (anionName.endsWith('gen')) { // Oxygen/Nitrogen
+                    anionName = anionName.slice(0, -3) + 'ide';
+                    if (anionName === 'oxide') anionName = 'Oxide'; // Special case for readability
+                    if (anionName === 'nitride') anionName = 'Nitride';
+                } else if (anionName.endsWith('ur')) { // Sulfur
+                    anionName = anionName.slice(0, -2) + 'ide';
+                } else if (anionName.endsWith('orus')) { // Phosphorus
+                    anionName = anionName.slice(0, -4) + 'ide';
+                } else {
+                    anionName = anion.name + 'ide'; // Default fallback
+                }
+            } else {
+                anionName = anion.name;
+            }
+            
+            // Cation naming (use full metal name)
+            const compoundName = `${cation.name} ${anionName}`;
+
+            return { 
+                formula: formula, 
+                name: compoundName, 
+                facts: `${fact} The resulting compound forms a stable bond with a ratio of ${cation.name} to ${anion.name} of ${countA}:${countB}.`
+            };
+        }
+
+        function mixElements() {
+            const symbol1 = document.getElementById('mixerElement1').value;
+            const symbol2 = document.getElementById('mixerElement2').value;
+
+            const formulaEl = document.getElementById('compoundFormula');
+            const nameEl = document.getElementById('compoundName');
+            const factsEl = document.getElementById('compoundFacts');
+
+            // Clear previous result
+            formulaEl.textContent = '';
+            nameEl.textContent = '';
+            factsEl.textContent = '';
+            nameEl.classList.remove('text-red-400');
+            formulaEl.classList.remove('text-red-400');
+
+
+            if (!symbol1 || !symbol2) {
+                formulaEl.textContent = '❌';
+                nameEl.textContent = 'Please select two elements.';
+                nameEl.classList.add('text-red-400');
+                return;
+            }
+
+            if (symbol1 === symbol2) {
+                formulaEl.textContent = '❌';
+                nameEl.textContent = 'Compounds require two *different* elements.';
+                nameEl.classList.add('text-red-400');
+                return;
+            }
+
+            const el1 = elementMap[symbol1];
+            const el2 = elementMap[symbol2];
+
+            // Filter out Noble Gases, Metalloids, and heavy radioactive elements for simple mixing
+            const simpleMixTypes = ['alkaliMetal', 'alkalineEarthMetal', 'halogen', 'nonmetal', 'postTransitionMetal'];
+            if (el1.valence === 0 || el2.valence === 0) {
+                 formulaEl.textContent = '❌';
+                 nameEl.textContent = 'Noble Gases do not form simple compounds.';
+                 nameEl.classList.add('text-red-400');
+                 return;
+            }
+            if (!simpleMixTypes.includes(el1.type) && el1.n > 36) {
+                 formulaEl.textContent = '❌';
+                 nameEl.textContent = `${el1.name} has complex valence states and is excluded from this simple calculation.`;
+                 nameEl.classList.add('text-red-400');
+                 return;
+            }
+            if (!simpleMixTypes.includes(el2.type) && el2.n > 36) {
+                 formulaEl.textContent = '❌';
+                 nameEl.textContent = `${el2.name} has complex valence states and is excluded from this simple calculation.`;
+                 nameEl.classList.add('text-red-400');
+                 return;
+            }
+
+
+            const result = calculateCompound(el1, el2);
+
+            if (result.formula === 'N/A') {
+                formulaEl.textContent = '❌';
+                nameEl.classList.add('text-red-400');
+                formulaEl.classList.add('text-red-400');
+            } else {
+                nameEl.classList.remove('text-red-400');
+                formulaEl.classList.remove('text-red-400');
+            }
+
+            formulaEl.innerHTML = result.formula;
+            nameEl.textContent = result.name;
+            factsEl.textContent = result.facts;
+        }
+
+        // --- Initialization ---
+
+        function renderMixerOptions() {
+            const select1 = document.getElementById('mixerElement1');
+            const select2 = document.getElementById('mixerElement2');
+            
+            // Start with a placeholder option
+            const placeholder = '<option value="">-- Select Element --</option>';
+            select1.innerHTML = placeholder;
+            select2.innerHTML = placeholder;
+
+            // Populate selectors with elements (up to Period 4 for simple calculations)
+            elementsData.forEach(el => {
+                if (el.n <= 38 || el.s === 'I' || el.s === 'Br' || el.s === 'Cl' || el.s === 'S' || el.s === 'O' || el.s === 'F') { // Include common nonmetals
+                    const option = `<option value="${el.s}">${el.s} - ${el.name}</option>`;
+                    select1.innerHTML += option;
+                    select2.innerHTML += option;
+                }
+            });
+        }
+
+        window.onload = function() {
+            renderPeriodicTable();
+            renderMixerOptions();
+            document.getElementById('mixButton').addEventListener('click', mixElements);
+            
+            // Initialize detail view with the first element (Hydrogen)
+            showElementDetails('H');
+        };
+
+    </script>
+</body>
+</html>
